@@ -1,0 +1,37 @@
+# Cobertura de auditoría P0/P1 - Etapa 2
+
+Fuente: `Auditoria_Coherencia_y_Modelo_Datos.docx` disponible en la raíz. La fuente original se conserva. El nombre difiere del nombre citado en `Modelo_Datos_PostgreSQL_V1.docx` (`AUDITORIA_COHERENCIA_MODELO_API.docx`); por contenido se usó la auditoría disponible.
+
+## Hallazgos críticos de diseño
+
+| Prioridad / hallazgo | Cobertura y artefactos | Estado al cierre de esta etapa |
+|---|---|---|
+| P0 - Inventario, ledger, reservas, consumo FIFO, concurrencia y reversión | [Diccionario](./diccionario-datos-v1.md), secciones 2 y 7; [Estados](./estados-y-flujos-v1.md), inventario/producción; [Aceptación](./aceptacion-v1.md), A-01/A-02/A-03. | Regla y esquema lógico propuestos con reserva por lote, eventos de reserva, ledger físico de solo inserción y bloqueos/versionado. T-16 deja pendiente cómo registrar ingrediente usado al cancelar producción en curso; estrategia de bloqueos JPA/SQL debe revisarse antes de congelar. |
+| P0 - Multi-tenant relacional, FK compuestas y unicidad por negocio | [Diccionario](./diccionario-datos-v1.md), convenciones y constraints; [Contratos](./contratos-api-v1.md), convenciones; [Aceptación](./aceptacion-v1.md), A-10. | Cubierto como requisito obligatorio y verificable. RLS se mantiene desactivado según propuesta T-01. |
+| P0 - Presentaciones, porciones, lote de origen y torta entera | [Diccionario](./diccionario-datos-v1.md), producto/venta, `unidades_producto_lote`; [Contratos](./contratos-api-v1.md), ventas y lotes; [Aceptación](./aceptacion-v1.md), A-05/A-08. | Resuelto por B-13/B-14: porciones FIFO multi-lote; unidad entera intacta de un único lote de producción. T-11 requiere aprobar granularidad de unidad física. |
+| P0 - Pagos, asignaciones, reembolsos, créditos y doble aplicación | [Decisiones](./decisiones-negocio-v1.md), B-15/B-18/B-19; [Diccionario](./diccionario-datos-v1.md), pagos/asignaciones/reembolsos y créditos excluidos; [Contratos](./contratos-api-v1.md); [Aceptación](./aceptacion-v1.md), A-06/A-07/A-08. | Reglas funcionales cerradas: pago asignado por usuario, sin sobrepago; reembolso en dinero, sin crédito. Falta T-07/T-08/T-14: reembolso cuando venta parcialmente pagada, medio, pagos de compra y anticipo previo a venta. |
+| P0 - Snapshots históricos de precios, descuentos, recetas, lotes y costos | [Diccionario](./diccionario-datos-v1.md), recetas/producciones/ventas/pedidos; [Contratos](./contratos-api-v1.md), DTOs; [Aceptación](./aceptacion-v1.md), A-03/A-05/A-09. | Cubierto mediante snapshots inmutables y referencias de lote. T-10 pendiente sobre presentación de costo incompleto en reportes. |
+| P0 - Idempotencia por tenant, usuario, acción, payload y retención | [Decisiones](./decisiones-negocio-v1.md), T-04; [Diccionario](./diccionario-datos-v1.md), `solicitudes_idempotencia` y transacciones; [Contratos](./contratos-api-v1.md), convenciones; [Aceptación](./aceptacion-v1.md), repetición en A-01/A-04/A-06/A-08/A-11. | Alcance/hash/replay/conflicto propuestos; retención 30 días + tombstone mientras exista operación propuesta, aún requiere aprobación. |
+| P1 - Autorizaciones IA ligadas a tenant/usuario/acción/payload/recurso, tiempo y uso único | [Diccionario](./diccionario-datos-v1.md), `autorizaciones_ia`; [Contratos](./contratos-api-v1.md), endpoints de aprobación; [Estados](./estados-y-flujos-v1.md), matriz de aprobación; [Decisiones](./decisiones-negocio-v1.md), T-05/T-09. | Hash, revalidación y consumo único definidos. Expiración de 5 min y catálogo de mutaciones sensibles son propuesta, pendiente aprobación. |
+| P1 - Correcciones/auditoría before/after, actor, motivo, origen y compensaciones | [Diccionario](./diccionario-datos-v1.md), tablas de corrección, ledgers y `auditoria_operaciones`; [Estados](./estados-y-flujos-v1.md); [Aceptación](./aceptacion-v1.md), A-03/A-06/A-12. | Cubierto: operación original retenida; corrección agrega eventos y no reescribe snapshots. |
+| P1 - Cierres e informes reproducibles y ajustes posteriores | [Diccionario](./diccionario-datos-v1.md), `cierres_mensuales`; [Contratos](./contratos-api-v1.md), reportes/cierre; [Aceptación](./aceptacion-v1.md), A-12; [Estados](./estados-y-flujos-v1.md). | Snapshot fijo, hash y versión de cálculo propuestos; B-20 mueve ajustes posteriores al período siguiente. El corte temporal del período requiere aprobación (pendiente 12 de decisiones). |
+| P1 - Fotos/archivos: local/externo, metadatos, tenant, MIME, tamaño, descarga/borrado | [Decisiones](./decisiones-negocio-v1.md), T-03; [Diccionario](./diccionario-datos-v1.md), `archivos`; [Contratos](./contratos-api-v1.md), carga y metadatos. | Metadatos/aislamiento/descarga privada descritos. Almacén privado, 10 MiB, formatos y retención son recomendación, pendientes aprobación; no se implementa storage. |
+| P1 - Seguridad de sesiones, revocación/rotación/dispositivos | [Documento Maestro](../Documento_Maestro_Reposteria.docx); [Decisiones](./decisiones-negocio-v1.md), T-02; [Diccionario](./diccionario-datos-v1.md), sesiones/dispositivos; [Contratos](./contratos-api-v1.md), auth/sessions. | La auditoría inicial mencionó 30 min de inactividad, alerta 2 min y cinco fallos en 10 min. Para identidad Etapa 3 prevalecen las decisiones posteriores: 7 días de inactividad, 30 días absolutos, dos sesiones y 5 fallos/15 min con bloqueo de 15 min. Cookie opaca de servidor; el esquema no persiste fingerprint de hardware. |
+| P1 - RLS integral y pruebas | [Decisiones](./decisiones-negocio-v1.md), T-01; [Estados](./estados-y-flujos-v1.md), RLS/aislamiento; [Aceptación](./aceptacion-v1.md), A-10. | Recomendación V1: no habilitar RLS hasta tener rol no owner/no bypass, contexto por transacción/pooling y pruebas completas; no activación parcial. |
+
+## Aclaraciones funcionales de la auditoría
+
+| Pregunta auditada | Respuesta / estado |
+|---|---|
+| Compra con varios pagos o pago total | B-05 cierra compra pagada al momento. Composición de medio(s) de pago no está especificada: T-08. |
+| Costo de inventario inicial desconocido | B-04 cierra costo NULL e incompletitud propagada; nunca inventar costo. |
+| Tipo y prorrateo de descuentos/devolución | B-17 cierra descuentos por línea y global prorrateado. T-06/T-07 proponen algoritmo de centavos y reembolso parcial. |
+| Estados de producción/descartes | Matriz completa propuesta en `estados-y-flujos-v1.md`; revisión pendiente antes de congelar estados. |
+| Pagos no asignados / varias ventas | B-18 cierra selección manual de venta; pagos se asignan explícitamente. Adelantos pre-venta para pedidos especiales requieren T-14. |
+| Precisión/redondeo | B-22 cierra precisiones base y HALF_UP donde aplique. Redondeo de conversiones (pendiente 14) y residuos T-06/T-07 permanece abierto. |
+| Duplicados de cliente | B-16 cierra coincidencia como advertencia y decisión del usuario; no hay unique de nombre/celular. |
+| Conteo IA | B-21 cierra un mensaje usuario = una interacción; tool calls, auto y notificaciones excluidos; retry con mismo `messageId` una vez. |
+
+## Dictamen de cobertura
+
+Todos los hallazgos P0/P1 tienen propuesta concreta en el paquete. No se ocultó ningún punto abierto. Las reglas de negocio prioritarias fueron resueltas por las instrucciones más recientes del usuario; varios elementos de política técnica (T-02 a T-16 y preguntas enumeradas) siguen pendientes de aprobación. Por tanto, esto **cierra el trabajo de análisis/redacción de Etapa 2**, pero no declara el esquema/contratos congelados ni autoriza iniciar Etapa 3.
